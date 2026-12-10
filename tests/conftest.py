@@ -93,7 +93,16 @@ def _block_real_claude_cli(monkeypatch):
     ownscribe.vault_filing.call_claude / ownscribe.speaker_naming.get_speaker_roles
     (or higher) themselves, which replaces the call before it's ever reached."""
 
-    def _blocked(*_args, **_kwargs):
+    import subprocess
+
+    real_run = subprocess.run
+
+    def _blocked(args, *rest, **kwargs):
+        # `ownscribe.claude_cli.subprocess` is the shared subprocess module, so this replaces
+        # subprocess.run for everything: only a claude command is refused (ffmpeg and friends run).
+        program = args[0] if isinstance(args, (list, tuple)) and args else str(args)
+        if "claude" not in Path(str(program)).name.lower():
+            return real_run(args, *rest, **kwargs)
         raise RuntimeError(
             "Blocked a real `claude` subprocess call from a test. If this test "
             "intends to exercise vault filing or speaker naming, mock "

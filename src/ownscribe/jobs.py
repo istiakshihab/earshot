@@ -164,10 +164,12 @@ def process(
 
     sink = sink or NullSink()
     state = sessions.load(path)
-    audio = path / "recording.wav"
-    if not audio.exists():
-        raise JobError("audio_missing", f"No recording.wav in {path}", "transcription")
-    if audio_is_silent(audio):
+    from ownscribe.archive import audio_file
+
+    audio = audio_file(path)  # recording.wav, or recording.m4a once compressed
+    if audio is None:
+        raise JobError("audio_missing", f"No recording.wav or recording.m4a in {path}", "transcription")
+    if audio.suffix == ".wav" and audio_is_silent(audio):
         raise JobError("audio_silent", "The recording is digital silence from start to end", "transcription")
 
     if language is not None:
@@ -270,13 +272,42 @@ def process(
     else:
         sessions.set_stage(path, state, "summarization", "skipped")
 
+    # ---- shrink the audio now that it's transcribed ([output] after_processing, keep_tracks_days)
+    archived = _archive_after_processing(config, path, sink)
+
     return {
         "session": str(path),
+        "archive": archived,
         "status": "ok" if exit_code == 0 else "partial",
         "exit_code": exit_code,
         "title": state.get("title"),
         "speakers": labels,
     }
+
+
+def _archive_after_processing(config: Config, path: Path, sink: EventSink) -> dict[str, Any] | None:
+    """Compress this recording and delete per-source tracks that are due, here and in older recordings.
+    Never fails the job: the transcript is already safe."""
+    from ownscribe import archive
+
+    try:
+        result = archive.archive_session(config, path)
+        swept = archive.sweep(config, path.parent, due_only=True)
+    except Exception as exc:  # disk full, permissions: report and move on
+        sink.emit("error", stage="archive", code="archive_failed", message=str(exc))
+        return None
+    if result.get("error"):
+        sink.emit("error", stage="archive", code="archive_failed", message=result["error"])
+    audio = archive.audio_file(path)
+    sink.emit(
+        "archive",
+        audio=audio.name if audio else None,
+        actions=result["actions"],
+        bytes_before=result["bytes_before"],
+        bytes_after=result["bytes_after"],
+        freed_elsewhere=swept["freed"],
+    )
+    return {**result, "freed_elsewhere": swept["freed"]}
 
 
 def _summarize(
@@ -558,12 +589,15 @@ def doctor(config: Config) -> dict[str, Any]:
         "required": False,
         "choices": [{"model": m, "cached": _whisper_cached(m)} for m in MODEL_CHOICES],
     }
-    # The step switches the app shows on its cards (shared with the terminal pipeline).
+    # The step switches the app shows on its cards (shared with the terminal pipeline), and what happens to
+    # the audio once a recording is transcribed.
     checks["pipeline"] = {
         "ok": True,
         "diarize": config.diarization.enabled,
         "summarize": config.summarization.enabled,
         "template": config.summarization.template or "meeting",
+        "after_processing": config.output.after_processing,
+        "keep_tracks_days": config.output.keep_tracks_days,
     }
     return {"ok": all(c["ok"] for c in checks.values()), "checks": checks}
 

@@ -89,7 +89,8 @@ def list_sessions(output_dir: Path) -> list[dict[str, Any]]:
         if not path.is_dir() or not _ID_RE.match(path.name):
             continue
         has_state = (path / SESSION_FILE).exists()
-        recording = path / "recording.wav"
+        names = ("recording.wav", "recording.opus", "recording.m4a")
+        recording = next((path / n for n in names if (path / n).exists()), path / "recording.wav")
         if not has_state and not recording.exists() and not (path / "transcript.md").exists():
             continue
         state = load(path)
@@ -105,6 +106,7 @@ def list_sessions(output_dir: Path) -> list[dict[str, Any]]:
                 "duration": capture.get("duration"),
                 "capture_status": capture.get("status"),
                 "has_recording": recording.exists(),
+                "recording": recording.name if recording.exists() else None,
                 "has_transcript": (path / "transcript.md").exists() or (path / "transcript.json").exists(),
                 "has_summary": (path / "summary.md").exists(),
                 "stages": {k: v.get("status") for k, v in state["stages"].items()},

@@ -97,6 +97,7 @@ def config():
     cfg.summarization.backend = "ollama"  # no model download in tests
     cfg.diarization.enabled = True
     cfg.diarization.hf_token = "hf_test"
+    cfg.output.after_processing = "keep"  # the archive step has its own tests (test_archive.py)
     return cfg
 
 
@@ -427,7 +428,8 @@ class TestSpeakersAndSummary:
              mock.patch("ownscribe.audio.coreaudio._find_binary", return_value=None):
             checks = jobs.doctor(config)["checks"]
 
-        assert checks["pipeline"] == {"ok": True, "diarize": True, "summarize": False, "template": "meeting"}
+        assert checks["pipeline"] == {"ok": True, "diarize": True, "summarize": False, "template": "meeting",
+                                      "after_processing": "keep", "keep_tracks_days": 7}
         model = checks["whisper_model"]
         assert model["model"] == "small" and model["cached"] is True
         assert [c["model"] for c in model["choices"]] == list(MODEL_CHOICES)

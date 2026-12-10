@@ -23,6 +23,13 @@ import tomlkit
 from ownscribe.config import CONFIG_PATH, DEFAULT_CONFIG_TOML, Config
 
 _TRUE = {"true", "1", "yes", "on"}
+# Settings that only take one of a few words.
+_CHOICES = {
+    "output.after_processing": ("compress", "keep", "transcript"),
+    "summarization.backend": ("local", "claude", "ollama", "openai"),
+    "audio.capture_mode": ("all", "picker"),
+    "output.format": ("markdown", "json"),
+}
 _FALSE = {"false", "0", "no", "off"}
 
 
@@ -68,7 +75,10 @@ def coerce(key: str, raw: Any) -> bool | int | float | str:
             return float(raw)
         except (TypeError, ValueError):
             raise ConfigWriteError(f"{key} takes a number, not {raw!r}") from None
-    return str(raw)
+    text = str(raw)
+    if key in _CHOICES and text not in _CHOICES[key]:
+        raise ConfigWriteError(f"{key} takes one of {', '.join(_CHOICES[key])}, not {raw!r}")
+    return text
 
 
 def set_value(key: str, raw: Any, path: Path | None = None, *, if_missing: bool = False) -> dict[str, Any]:

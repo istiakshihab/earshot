@@ -169,6 +169,14 @@ From a checkout, `bash install.sh` builds and installs that checkout instead.
 Past recordings are in the sidebar. Opening one shows the same view, so all of this works on old
 recordings too.
 
+### Storage
+
+Recordings are captured at full quality, which is about 1 GB an hour with the separate tracks. Once a recording
+is transcribed, Earshot compresses it to Opus (about 7 MB an hour) and deletes the per-source tracks after 7
+days. Transcripts, summaries and notes are never deleted. Settings ▸ Storage can keep full quality instead, or
+keep only the transcript. For recordings made before this, `ownscribe archive --all --dry-run` shows what
+compressing them would free.
+
 ### Call detection
 
 When a Zoom or Microsoft Teams call starts in the desktop app, a small panel appears at the top right of
@@ -264,7 +272,9 @@ model = "phi-4-mini"      # local: "phi-4-mini", a GGUF path, or hf:owner/repo/f
 [output]
 dir = "~/ownscribe"
 format = "markdown"       # "markdown" or "json"
-keep_recording = true     # false = delete the audio after transcription
+keep_recording = true     # terminal only: false = delete the audio after transcription
+after_processing = "compress"  # Earshot: "compress" (Opus, ~7 MB/h), "keep" (full-quality WAV), or "transcript"
+keep_tracks_days = 7      # Earshot: delete the per-source tracks this many days after a recording; -1 = never
 
 [obsidian]
 enabled = true

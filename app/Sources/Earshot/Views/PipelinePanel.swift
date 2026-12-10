@@ -139,7 +139,7 @@ struct PipelinePanel: View {
     private var canTranscribeAgain: Bool {
         guard pipeline.hasRun, !pipeline.isRunning, let path = pipeline.sessionPath else { return false }
         guard [.done, .failed, .cancelled].contains(pipeline.transcription.status) else { return false }
-        return FileManager.default.fileExists(atPath: path + "/recording.wav")
+        return SessionAudio.file(in: path) != nil
     }
 
     private var transcribeAgainMessage: String {
@@ -271,9 +271,9 @@ struct PipelinePanel: View {
                         .font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Theme.ink2)
                         .lineLimit(2).truncationMode(.middle)
                         .textSelection(.enabled)
-                    if pipeline.hasRecordingFile {
+                    if pipeline.hasRecordingFile, let audio = SessionAudio.file(in: path) {
                         Button {
-                            NSWorkspace.shared.open(URL(fileURLWithPath: path).appendingPathComponent("recording.wav"))
+                            NSWorkspace.shared.open(URL(fileURLWithPath: audio))
                         } label: {
                             Image(systemName: "play.circle")
                         }

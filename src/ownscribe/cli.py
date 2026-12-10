@@ -558,6 +558,50 @@ def file_cmd(ctx, session, mode, edits, events_fd, as_json):
                  lambda sink: jobs.vault_write(config, Path(session), edits=overrides, sink=sink))
 
 
+@cli.command("archive")
+@click.argument("session", required=False)
+@click.option("--all", "all_", is_flag=True, help="Every recording in the output folder.")
+@click.option("--due", is_flag=True, help="Only delete per-source tracks whose grace period is over.")
+@click.option("--dry-run", is_flag=True, help="Show what would change; change nothing.")
+@click.option("--output-dir", default=None, help="The recordings folder (default: [output] dir).")
+@_as_json
+@click.pass_context
+def archive_cmd(ctx, session, all_, due, dry_run, output_dir, as_json):
+    """Shrink transcribed recordings: compress the mixdown and delete old per-source tracks.
+
+    Follows [output] after_processing ("compress", "keep" or "transcript") and keep_tracks_days. Earshot does
+    this after each recording; use --all once for older ones (try --dry-run first)."""
+    from pathlib import Path
+
+    from ownscribe import archive
+    from ownscribe.jobs import dumps
+
+    config = _job_config(ctx)
+    if session and not (all_ or due):
+        result = archive.archive_session(config, Path(session).expanduser(), dry_run=dry_run)
+        report = {"sessions": [result] if result["actions"] else [], "checked": 1,
+                  "bytes_before": result["bytes_before"], "bytes_after": result["bytes_after"],
+                  "freed": result["bytes_before"] - result["bytes_after"], "dry_run": dry_run,
+                  "errors": [result] if result.get("error") else []}
+    elif all_ or due:
+        folder = Path(output_dir).expanduser() if output_dir else config.output.resolved_dir
+        report = archive.sweep(config, folder, due_only=due and not all_, dry_run=dry_run)
+    else:
+        raise click.UsageError("Give a SESSION folder, --all or --due.")
+
+    if as_json:
+        click.echo(dumps(report))
+    else:
+        for r in report["sessions"]:
+            click.echo(f"{Path(r['session']).name}: " + "; ".join(r["actions"]))
+        verb = "Would free" if dry_run else "Freed"
+        click.echo(f"{verb} {report['freed'] / 1e9:.2f} GB "
+                   f"({report['bytes_before'] / 1e9:.2f} → {report['bytes_after'] / 1e9:.2f} GB of audio, "
+                   f"{report['checked']} recordings checked).")
+    if report["errors"]:
+        raise SystemExit(2)
+
+
 @cli.command("sessions")
 @click.option("--output-dir", default=None, help="Folder to list (default: [output] dir).")
 @_as_json

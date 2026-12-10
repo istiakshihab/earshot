@@ -29,6 +29,7 @@ its capture helper at this script (`mock_engine.py [--speed N] <command> ...`):
     resummarize SESSION --template T --events-fd 3
     file SESSION --preview|--write [--edits FILE] --events-fd 3   # never touches a real vault
     config set SECTION.KEY VALUE [--if-missing] --json   # kept in $TMPDIR/ownscribe-mock/config.json
+    archive [SESSION] [--all|--due] [--dry-run] --json   # reports nothing to do; never touches files
     doctor --json · templates --json
 
 Jobs touch the session folder only if it exists: `process` writes session.json and summary.raw.md and
@@ -573,6 +574,8 @@ def _mock_config() -> dict:
         "summarization.enabled": True,
         "summarization.template": "meeting",
         "obsidian.enabled": _vault_mode() != "off",
+        "output.after_processing": "compress",
+        "output.keep_tracks_days": 7,
     }
     with contextlib.suppress(OSError, json.JSONDecodeError):
         values.update(json.loads(_mock_config_path().read_text()))
@@ -672,7 +675,8 @@ def run_doctor(_args: argparse.Namespace) -> int:
                           "model": cfg["transcription.model"], "required": False,
                           "choices": [{"model": m, "cached": m in MOCK_CACHED} for m in MODEL_CHOICES]},
         "pipeline": {"ok": True, "diarize": cfg["diarization.enabled"], "summarize": cfg["summarization.enabled"],
-                     "template": cfg["summarization.template"]},
+                     "template": cfg["summarization.template"], "after_processing": cfg["output.after_processing"],
+                     "keep_tracks_days": int(cfg["output.keep_tracks_days"])},
         "summarizer": {"ok": True, "backend": "claude", "model": "sonnet"},
         "obsidian": {"ok": True, "enabled": bool(cfg["obsidian.enabled"]),
                      "vault_dir": str(Path(MOCK_VAULT).expanduser()),
@@ -715,6 +719,13 @@ def main() -> int:
     cset.add_argument("value")
     cset.add_argument("--if-missing", action="store_true")
     cset.add_argument("--json", action="store_true")
+
+    arc = sub.add_parser("archive")
+    arc.add_argument("session", nargs="?")
+    arc.add_argument("--all", action="store_true")
+    arc.add_argument("--due", action="store_true")
+    arc.add_argument("--dry-run", action="store_true")
+    arc.add_argument("--json", action="store_true")
 
     session = sub.add_parser("session").add_subparsers(dest="session_cmd", required=True)
     new = session.add_parser("new")
@@ -775,6 +786,10 @@ def main() -> int:
         return run_session_new(args)
     if args.mode == "config":
         return run_config_set(args)
+    if args.mode == "archive":
+        print(json.dumps({"sessions": [], "checked": 0, "bytes_before": 0, "bytes_after": 0, "freed": 0,
+                          "dry_run": args.dry_run, "errors": []}))
+        return 0
     if args.mode == "doctor":
         return run_doctor(args)
     if args.mode == "templates":

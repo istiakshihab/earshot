@@ -19,6 +19,9 @@ struct SettingsView: View {
             MeetingSettings(app: app)
                 .tabItem { Label("Meetings", systemImage: "video") }
                 .tag("meetings")
+            StorageSettings(settings: app.settings)
+                .tabItem { Label("Storage", systemImage: "externaldrive") }
+                .tag("storage")
         }
         .frame(width: 580)
     }
@@ -286,5 +289,53 @@ struct MeetingSettings: View {
             loginError = "Couldn't change the login item: \(error.localizedDescription)"
         }
         loginStatus = SMAppService.mainApp.status
+    }
+}
+
+/// What happens to a recording's audio once it's transcribed (`[output]` in config.toml, shared with the
+/// terminal): compress it, keep it, or keep only the text; and how long the per-source tracks stay.
+struct StorageSettings: View {
+    let settings: PipelineSettings
+
+    private static let audioChoices: [(String, String)] = [
+        ("compress", "Compress (Opus, about 7 MB an hour)"),
+        ("keep", "Keep full quality (about 330 MB an hour)"),
+        ("transcript", "Delete the audio, keep the transcript"),
+    ]
+    private static let trackChoices: [(Int, String)] = [
+        (0, "Delete right after processing"), (1, "Keep 1 day"), (7, "Keep 7 days"), (30, "Keep 30 days"),
+        (-1, "Keep forever"),
+    ]
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Recording", selection: Binding(get: { settings.afterProcessing },
+                                                       set: { settings.setAfterProcessing($0) })) {
+                    ForEach(Self.audioChoices, id: \.0) { Text($0.1).tag($0.0) }
+                }
+                Picker("Per-source tracks", selection: Binding(get: { settings.keepTracksDays },
+                                                               set: { settings.setKeepTracksDays($0) })) {
+                    ForEach(trackChoices, id: \.0) { Text($0.1).tag($0.0) }
+                }
+            } header: {
+                Text("After a recording is transcribed")
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Transcripts, summaries and notes are never deleted. Compressed audio still plays and can be transcribed again, though re-transcribing it changes some words.")
+                    Text("The per-source tracks (one file for the microphone, system audio and each app) are only needed to rebuild a recording or repair a capture problem; the recording itself stays either way.")
+                    Text("For older recordings: `ownscribe archive --all --dry-run` shows what it would free.")
+                }
+                .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    /// The fixed choices, plus the current value when config.toml has another number of days.
+    private var trackChoices: [(Int, String)] {
+        let days = settings.keepTracksDays
+        guard !Self.trackChoices.contains(where: { $0.0 == days }) else { return Self.trackChoices }
+        return Self.trackChoices + [(days, "Keep \(days) days")]
     }
 }

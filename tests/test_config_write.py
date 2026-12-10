@@ -150,3 +150,10 @@ def test_if_missing_leaves_a_written_key_alone(config_file):
 
     assert not kept["changed"] and loaded.diarization.enabled is True
     assert added["changed"] and loaded.diarization.ask_speaker_names is False
+
+
+def test_word_settings_only_take_their_words(config_file):
+    assert coerce("output.after_processing", "compress") == "compress"
+    with pytest.raises(ConfigWriteError, match="compress, keep, transcript"):
+        coerce("output.after_processing", "zip")
+    assert coerce("output.keep_tracks_days", "-1") == -1

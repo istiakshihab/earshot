@@ -83,6 +83,8 @@ final class PipelineModel {
     }
     /// The Whisper model this recording was transcribed with (`model` in session.json), when known.
     var usedModel: String?
+    /// Bumped when files in the session folder changed (compressed audio, deleted tracks).
+    var filesChanged = 0
 
     @ObservationIgnored var ownscribe: () throws -> ToolCommand = { throw NSError(domain: "ownscribe", code: 1) }
     /// After every job, so the history list can pick up new titles, summaries and notes.
@@ -179,6 +181,7 @@ final class PipelineModel {
     private func finished(_ command: String, code: Int32, stderr: String) {
         job = nil
         jobCommand = nil
+        filesChanged += 1
         defer { onJobFinished?() }
         if command == "file" {
             finishedFiling(code: code, stderr: stderr)
@@ -547,6 +550,8 @@ final class PipelineModel {
             if vaultNext == .write, e.bool("confirm") == true { vaultNext = .review }
         case "vault_note":
             vaultNote = VaultNote(path: e.string("path") ?? "", needsReview: e.bool("needs_review") ?? false)
+        case "archive":
+            filesChanged += 1
         case "session_moved":
             if let to = e.string("to") { sessionPath = to }
         case "error":
@@ -724,11 +729,13 @@ final class PipelineModel {
     }
 
     var savedFiles: [String] {
+        _ = filesChanged  // re-read after a job renames or compresses files
         guard hasRun, let path = sessionPath else { return [] }
-        return ["recording.wav", "transcript.md", "summary.md"].filter {
+        let audio = SessionAudio.file(in: path).map { ($0 as NSString).lastPathComponent }
+        return ([audio].compactMap { $0 } + ["transcript.md", "summary.md"]).filter {
             FileManager.default.fileExists(atPath: (path as NSString).appendingPathComponent($0))
         }
     }
 
-    var hasRecordingFile: Bool { savedFiles.contains("recording.wav") }
+    var hasRecordingFile: Bool { savedFiles.contains { SessionAudio.names.contains($0) } }
 }

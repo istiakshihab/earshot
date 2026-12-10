@@ -5,6 +5,17 @@ import Observation
 
 /// One past recording: a session folder in the save folder, read straight from the files the helper
 /// and the jobs write (docs/engine-protocol.md, "Session folder").
+/// A session's mixdown: the WAV while it's there, then the compressed copy `ownscribe archive` makes after
+/// processing (Opus; older copies may be AAC).
+enum SessionAudio {
+    static let names = ["recording.wav", "recording.opus", "recording.m4a"]
+
+    /// The path of the session's audio, if it has any.
+    static func file(in dir: String) -> String? {
+        names.lazy.map { (dir as NSString).appendingPathComponent($0) }.first { FileManager.default.fileExists(atPath: $0) }
+    }
+}
+
 struct HistoryItem: Identifiable, Hashable, Sendable {
     /// session.json's id, stable when the folder is renamed after its title; the folder name otherwise.
     let id: String
@@ -86,7 +97,8 @@ final class HistoryModel {
         func json(_ name: String) -> [String: Any]? {
             (try? Data(contentsOf: dir.appendingPathComponent(name))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         }
-        let hasRecording = has("recording.wav")
+        let audio = SessionAudio.file(in: dir.path)
+        let hasRecording = audio != nil
         let hasTranscript = has("transcript.json") || has("transcript.md")
         let hasSummary = has("summary.md")
         // Folders a crashed or cancelled recording left behind (empty, or only temp tracks) aren't history.
@@ -105,8 +117,8 @@ final class HistoryModel {
         let vault = (state["vault_note"] as? [String: Any])?["path"] as? String
 
         var duration = (capture["duration"] as? NSNumber)?.doubleValue
-        if duration == nil || duration == 0, hasRecording,
-           let file = try? AVAudioFile(forReading: dir.appendingPathComponent("recording.wav")) {
+        if duration == nil || duration == 0, let audio,
+           let file = try? AVAudioFile(forReading: URL(fileURLWithPath: audio)) {
             duration = Double(file.length) / file.fileFormat.sampleRate
         }
         return HistoryItem(id: id, path: dir.path, title: title(state: state, folder: name, id: id),

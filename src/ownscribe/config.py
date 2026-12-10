@@ -55,7 +55,9 @@ model = "phi-4-mini"      # local: "phi-4-mini", path to GGUF, or hf:owner/repo/
 dir = "~/ownscribe"       # base output directory
 audio_dir = ""            # directory for audio recordings; empty = same as dir
 format = "markdown"       # "markdown" or "json"
-keep_recording = true     # keep WAV files after transcription; false = auto-delete
+keep_recording = true     # terminal only: keep WAV files after transcription; false = auto-delete
+after_processing = "compress"  # "compress" (Opus, ~7 MB/h), "keep" (full-quality WAV), or "transcript"
+keep_tracks_days = 7      # delete the per-source tracks this many days after a recording; 0 = now, -1 = never
 
 [obsidian]
 enabled = true             # file every transcript into the vault as a categorized note
@@ -130,6 +132,10 @@ class OutputConfig:
     audio_dir: str = ""
     format: str = "markdown"
     keep_recording: bool = True
+    # After a recording is transcribed (ownscribe.archive): "compress", "keep" or "transcript".
+    after_processing: str = "compress"
+    # Days to keep the per-source tracks (tracks/*.wav) after a recording; 0 = at once, -1 = never.
+    keep_tracks_days: int = 7
 
     @property
     def resolved_dir(self) -> Path:

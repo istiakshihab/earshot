@@ -16,6 +16,11 @@ The window opens sized to the screen and only the transcript and summary scroll.
   Diarization/Summarization switches. Speaker names run `ownscribe speakers DIR --set SPEAKER_00=Name`;
   a template change after a summary runs `ownscribe resummarize DIR --template T`. Cancel sends SIGTERM.
   If speaker identification fails, the transcript is kept without speakers and only Diarization fails.
+- **Storage:** once a recording is transcribed, its audio is compressed to Opus (about 7 MB an hour instead
+  of 330 MB) and the per-source tracks are deleted after 7 days; transcripts and summaries are never touched.
+  Settings ▸ Storage chooses compress, keep full quality, or keep only the transcript, and how long the tracks
+  stay (`[output] after_processing` and `keep_tracks_days`). At launch Earshot deletes tracks whose time is up
+  (`ownscribe archive --due`). Playback, history and Transcribe Again work from the compressed file.
 - **Settings on the cards:** the Diarization, Summarization and Obsidian switches, the summary template
   and the Whisper model (the menu under Transcription) are kept in `config.toml`, so the terminal
   `ownscribe` uses the same ones. Changing one runs `ownscribe config set SECTION.KEY VALUE`, which keeps
@@ -110,7 +115,7 @@ The first recording asks for **Microphone** and **System Audio Recording** acces
 
 ## Settings
 
-Earshot ▸ Settings… has three tabs: Backend, Hugging Face and Meetings (see "Meeting detection" above).
+Earshot ▸ Settings… has four tabs: Backend, Hugging Face, Meetings (see "Meeting detection" above) and Storage.
 
 **Backend** holds the two commands the app runs:
 

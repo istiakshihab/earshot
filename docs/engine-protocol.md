@@ -286,8 +286,9 @@ when given one (the GUI passes an extra pipe as fd 3), and log human text to std
 | `ownscribe file SESSION --preview --json` / `--write [--edits FILE]` | Obsidian vault note: preview, then write |
 | `ownscribe sessions [--output-dir DIR] --json` | list sessions with stage status |
 | `ownscribe templates --json` | built-in and custom summary templates |
-| `ownscribe doctor --json` | ffmpeg, Hugging Face token, claude CLI, summarizer (`backend`, `model`), Obsidian vault (`enabled`, `vault_dir`, `vault_exists`, `confirm`), the Whisper model (`whisper_model`: `model`, `cached`, and `choices`: `[{"model","cached"}]`, the models a picker offers), the step switches (`pipeline`: `diarize`, `summarize`, `template`), disk space |
+| `ownscribe doctor --json` | ffmpeg, Hugging Face token, claude CLI, summarizer (`backend`, `model`), Obsidian vault (`enabled`, `vault_dir`, `vault_exists`, `confirm`), the Whisper model (`whisper_model`: `model`, `cached`, and `choices`: `[{"model","cached"}]`, the models a picker offers), the step switches and storage policy (`pipeline`: `diarize`, `summarize`, `template`, `after_processing`, `keep_tracks_days`), disk space |
 | `ownscribe config set SECTION.KEY VALUE [--if-missing] --json` | change one setting in `config.toml`: `{"ok", "key", "value", "previous", "changed", "path"}`; a bad key or value gives `{"ok": false, "code": "bad_setting", "message"}` and exit 64. `--if-missing` leaves a key the file already has |
+| `ownscribe archive [SESSION] [--all \| --due] [--dry-run] --json` | shrink transcribed recordings per `[output] after_processing` and `keep_tracks_days` (see below): `{"sessions": [{"session","actions","bytes_before","bytes_after","error"?}], "checked", "bytes_before", "bytes_after", "freed", "dry_run", "errors"}`; exit 2 when a recording couldn't be compressed. `--due` only deletes per-source tracks whose grace period is over (the GUI runs it at launch); `--all` applies the whole policy to every recording |
 | `ownscribe warmup --events-fd N` | download and cache models, with progress |
 
 ### Job events (on `--events-fd`)
@@ -302,6 +303,7 @@ Every event has `"ev"` and `"ts"` (Unix time).
 | `transcript` | `path`, `segments`: `[{"start","end","text","speaker"?}]`, `speakers`: labels, `model` (the Whisper model used; `process` only) |
 | `speakers` | `labels`, `names`, `roles` (suggestions; may be empty) |
 | `summary` | `template`, `title`, `text` (rendered with current names), `path` |
+| `archive` | after `process`: `audio` (the mixdown's file name now), `actions`, `bytes_before`, `bytes_after`, `freed_elsewhere` (tracks deleted in older recordings) |
 | `session_moved` | `from`, `to` |
 | `vault_preview` | `title`, `category`, `tags`, `body_markdown`, `date`; where it goes: `destination` (vault folder), `needs_review`, `folders` (category → folder), `fallback_folder`, `vault_dir`; `confirm` ([obsidian] confirm_before_filing), `names` (speaker names in the draft), `filed` (an earlier note, or null) |
 | `vault_note` | `path`, `needs_review` |
@@ -321,6 +323,17 @@ sub-steps `segmentation`, `speaker_counting`, `embeddings`, `clustering`, then `
 transcription is `done`, an `error` with `stage: "diarization"`, `code: "diarization_failed"` follows, and the
 job exits 2. `session.json` records the model each transcription used, in `stages.transcription.model` and
 `options.model`.
+
+**Audio after processing.** Once `process` has transcribed a recording, it applies `[output] after_processing`:
+`"compress"` (default) replaces `recording.wav` with `recording.opus` (Opus, 16 kbps, voice mode, about 7 MB an
+hour), after checking its length against the WAV; `"keep"` leaves the WAV; `"transcript"` deletes the audio and
+keeps the text. The per-source tracks (`tracks/*.wav`) are deleted `keep_tracks_days` after the recording (0 = at
+once, -1 = never), and never while they are the only copy of the audio; until then `session.json` has
+`archive.tracks_due`. A recording whose `capture.json` isn't `saved` or `partial` is never touched. Clients find the
+mixdown as the first of `recording.wav`, `recording.opus`, `recording.m4a` that exists; `process` transcribes from
+any of them, so a compressed recording can be transcribed again. `session.json` records what was done in `archive`
+(`audio`, `codec`, `bitrate`, `compressed`, `tracks_due` or `tracks_deleted`). A failure is reported as an `error`
+with `stage: "archive"`, `code: "archive_failed"` and doesn't change the job's exit code.
 
 **Settings.** The step switches (`[diarization] enabled`, `[summarization] enabled` and `template`, `[obsidian]
 enabled`) and `[transcription] model` live in `config.toml`, shared by the app and the terminal pipeline. A GUI

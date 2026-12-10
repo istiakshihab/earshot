@@ -59,10 +59,8 @@ struct SidebarView: View {
         if let note = item.vaultNote {
             Button("Open Note in Obsidian") { VaultNote(path: note, needsReview: false).open() }
         }
-        if item.hasRecording {
-            Button("Open Recording") {
-                NSWorkspace.shared.open(URL(fileURLWithPath: item.path).appendingPathComponent("recording.wav"))
-            }
+        if let audio = SessionAudio.file(in: item.path) {
+            Button("Open Recording") { NSWorkspace.shared.open(URL(fileURLWithPath: audio)) }
         }
         Divider()
         Button("Move to Trash…", role: .destructive) { confirmTrash = item }

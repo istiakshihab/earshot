@@ -154,6 +154,20 @@ final class AppModel {
         }
     }
 
+    // MARK: - Storage
+
+    /// Per-source tracks whose grace period ([output] keep_tracks_days) is over are deleted at launch too,
+    /// not only after the next recording (`ownscribe archive --due`).
+    private func sweepDueTracks() {
+        guard let tool = try? Self.resolveTools().ownscribe else { return }
+        Task { [weak self] in
+            if case let .success(r) = await Tools.run(tool, ["archive", "--due", "--json"], timeout: 300),
+               (r.json?.int("freed") ?? 0) > 0 {
+                self?.refreshHistory()
+            }
+        }
+    }
+
     // MARK: - History
 
     func refreshHistory() { history.refresh(folder: outputDir) }
@@ -236,6 +250,7 @@ final class AppModel {
         await refreshDoctor()
         if let doctor { await settings.migrateAppSwitches(using: doctor) }
         refreshHistory()
+        sweepDueTracks()
         await recorder.refreshDevices()
         if let tool = try? Self.resolveTools().ownscribe {
             let names = await Tools.templates(ownscribe: tool)

@@ -17,6 +17,10 @@ final class PipelineSettings {
     var summarize = true
     var template = "meeting"
     var obsidian = false
+    /// "compress" (Opus), "keep" (full-quality WAV) or "transcript" (delete the audio).
+    var afterProcessing = "compress"
+    /// Days to keep the per-source tracks after a recording; 0 = right away, -1 = forever.
+    var keepTracksDays = 7
     /// `[transcription] model`; nil until the first doctor report.
     var model: String?
     var modelCached = true
@@ -34,6 +38,8 @@ final class PipelineSettings {
         if writing["summarization.enabled"] == nil, let v = report.summarize { summarize = v }
         if writing["summarization.template"] == nil, let v = report.template { template = v }
         if writing["obsidian.enabled"] == nil, let v = report.vault?.enabled { obsidian = v }
+        if writing["output.after_processing"] == nil, let v = report.afterProcessing { afterProcessing = v }
+        if writing["output.keep_tracks_days"] == nil, let v = report.keepTracksDays { keepTracksDays = v }
         if writing["transcription.model"] == nil, let v = report.whisperModel {
             model = v
             modelCached = report.whisperCached
@@ -45,6 +51,8 @@ final class PipelineSettings {
     func setSummarize(_ on: Bool) { change("summarization.enabled", on ? "true" : "false", \.summarize, on) }
     func setTemplate(_ name: String) { change("summarization.template", name, \.template, name) }
     func setObsidian(_ on: Bool) { change("obsidian.enabled", on ? "true" : "false", \.obsidian, on) }
+    func setAfterProcessing(_ mode: String) { change("output.after_processing", mode, \.afterProcessing, mode) }
+    func setKeepTracksDays(_ days: Int) { change("output.keep_tracks_days", String(days), \.keepTracksDays, days) }
 
     func setModel(_ name: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)

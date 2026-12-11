@@ -404,6 +404,12 @@ final class RecorderModel {
         return id
     }
 
+    /// The fader's current value, read from the model (a view's copy of a strip can be older).
+    func gain(_ id: String) -> Double { strips.first { $0.id == id }?.gainDb ?? 0 }
+
+    /// The end of a fader drag: sends the value the fader ended on, read now.
+    func commitGain(_ id: String) { setGain(id, gain(id), final: true) }
+
     /// Fader moves are applied locally at once and sent at most every 80 ms; `final` sends now.
     func setGain(_ id: String, _ db: Double, final: Bool = false) {
         guard let i = strips.firstIndex(where: { $0.id == id }) else { return }

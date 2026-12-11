@@ -93,6 +93,7 @@ struct MixerRow: View {
     var body: some View {
         let dim = strip.muted || strip.state == "lost"
         let title = Self.title(strip)
+        let id = strip.id
         HStack(spacing: 10) {
             Circle().fill(Theme.color(for: strip)).frame(width: 8, height: 8)
                 .opacity(dim ? 0.35 : 1)
@@ -123,9 +124,12 @@ struct MixerRow: View {
             }
             .frame(width: 84, alignment: .trailing)
 
-            Slider(value: Binding(get: { strip.gainDb }, set: { recorder.setGain(strip.id, Self.snap($0)) }),
+            // The closures read and write the model by id, never `strip`: the Slider can keep closures from
+            // an older render, and releasing it then re-sent the value from before the drag (the fader
+            // snapped back, often to +6 or off).
+            Slider(value: Binding(get: { recorder.gain(id) }, set: { recorder.setGain(id, Self.snap($0)) }),
                    in: -60...6, step: 0.5) { editing in
-                if !editing { recorder.setGain(strip.id, strip.gainDb, final: true) }
+                if !editing { recorder.commitGain(id) }
             }
             .controlSize(.small)
             .frame(width: 120)

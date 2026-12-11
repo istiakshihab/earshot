@@ -105,6 +105,8 @@ final class RecorderModel {
         throw NSError(domain: "ownscribe", code: 1)
     }
     @ObservationIgnored var outputDir: () -> String? = { nil }
+    /// Seconds without sound after which the helper stops the recording; 0 = never.
+    @ObservationIgnored var silenceTimeout: () -> Int = { 0 }
     /// Called after `saved` with the session path and status (ok | partial | failed).
     @ObservationIgnored var onSaved: ((String, String) -> Void)?
     @ObservationIgnored var onRecordingStarted: (() -> Void)?
@@ -196,7 +198,7 @@ final class RecorderModel {
         let apps = strips.filter { $0.state == "pending" }.compactMap(\.bundleID)
         do {
             try connection.start(helper: helperCmd, session: path, mic: mic, apps: apps,
-                                 excludeBundle: Bundle.main.bundleIdentifier)
+                                 excludeBundle: Bundle.main.bundleIdentifier, silenceTimeout: silenceTimeout())
             helper = connection
         } catch {
             phase = .idle
@@ -288,6 +290,12 @@ final class RecorderModel {
                              message: what.map { "\($0.0): \(message)" } ?? message, source: what?.1))
         case "stopping":
             phase = .stopping
+            if e.string("reason") == "silence_timeout" {
+                let minutes = max(1, silenceTimeout() / 60)
+                addNotice(Notice(level: "warning", code: "silence_stop",
+                                 message: "Recording stopped after \(minutes) minute\(minutes == 1 ? "" : "s") of silence.",
+                                 source: nil))
+            }
         case "saved":
             sawSaved = true
             phase = .idle

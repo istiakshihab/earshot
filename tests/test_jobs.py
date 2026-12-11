@@ -429,7 +429,8 @@ class TestSpeakersAndSummary:
             checks = jobs.doctor(config)["checks"]
 
         assert checks["pipeline"] == {"ok": True, "diarize": True, "summarize": False, "template": "meeting",
-                                      "after_processing": "keep", "keep_tracks_days": 7}
+                                      "after_processing": "keep", "keep_tracks_days": 7,
+                                      "silence_timeout": 300}
         model = checks["whisper_model"]
         assert model["model"] == "small" and model["cached"] is True
         assert [c["model"] for c in model["choices"]] == list(MODEL_CHOICES)

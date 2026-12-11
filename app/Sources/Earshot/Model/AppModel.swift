@@ -47,6 +47,8 @@ final class AppModel {
     init() {
         recorder.tools = { try Self.resolveTools() }
         recorder.outputDir = { [weak self] in self?.outputDirArgument }
+        // [audio] silence_timeout: a forgotten recording stops after this long without sound.
+        recorder.silenceTimeout = { [weak self] in self?.settings.silenceTimeout ?? 0 }
         pipeline.ownscribe = { try Self.resolveTools().ownscribe }
         settings.ownscribe = { try Self.resolveTools().ownscribe }
         settings.onChanged = { [weak self] in Task { await self?.refreshDoctor() } }
@@ -54,6 +56,9 @@ final class AppModel {
         pipeline.onJobFinished = { [weak self] in self?.refreshHistory() }
         recorder.onRecordingStarted = { [weak self] in
             guard let self else { return }
+            // The calls this recording belongs to: any already going, and the one it was started for.
+            callsInRecording = Set(meetings.meetings.map(\.app))
+            if case let .meeting(app) = recorder.origin { callsInRecording.insert(app) }
             selection = .recorder  // a new recording always shows the recorder
             CallPrompt.shared.close()
             if !pipeline.isRunning { pipeline.reset() }
@@ -95,8 +100,19 @@ final class AppModel {
         return m
     }
 
+    /// Calls the current recording belongs to: the one it was started for, any call already going when it
+    /// started (however it was started), and any that starts in its first five minutes. When the last of
+    /// them ends, the recording stops ("Stop when the call ends").
+    @ObservationIgnored private var callsInRecording: Set<String> = []
+    private static let callJoinWindow: Double = 300
+
     private func meetingStarted(_ m: MeetingWatcher.Meeting) {
-        // Already recording (you started it): system audio has the call in it already.
+        if recorder.phase == .recording || recorder.phase == .starting {
+            // Record pressed just before joining: this is the recording's call. (System audio has it in
+            // it already, so no prompt.)
+            if recorder.elapsed < Self.callJoinWindow { callsInRecording.insert(m.app) }
+            return
+        }
         guard recorder.phase == .idle else { return }
         if Prefs.bool(Prefs.meetingAutoStart) {
             recordMeeting(m)
@@ -109,8 +125,11 @@ final class AppModel {
     private func meetingEnded(_ m: MeetingWatcher.Meeting, reason: String) {
         if dismissedMeeting == m.id { dismissedMeeting = nil }
         CallPrompt.shared.close()
-        guard recorder.origin == .meeting(m.app), recorder.phase == .recording || recorder.phase == .starting,
+        guard callsInRecording.remove(m.app) != nil, recorder.phase == .recording || recorder.phase == .starting,
               Prefs.bool(Prefs.meetingAutoStop) else { return }
+        // Another call this recording belongs to is still going (Teams and Zoom both open).
+        if callsInRecording.contains(where: { app in meetings.meetings.contains { $0.app == app } }) { return }
+        AppLog.shared.note("meetings", "stopping the recording: \(m.name) call ended")
         recorder.stop()
         Notifier.shared.meetingEnded(m.name)
     }

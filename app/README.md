@@ -58,8 +58,10 @@ permission.
   recording automatically** skips the question; it's off by default. A recording started this way has
   the meeting app as its own source, next to the mic and system audio.
 - **When the call ends**, a recording Earshot started for it stops by itself (**Stop when the call ends**)
-  and then runs the usual pipeline (transcript, speakers, summary, Obsidian). A recording you start
-  yourself is never stopped by detection.
+  and then runs the usual pipeline (transcript, speakers, summary, Obsidian). That goes for any recording
+  running during the call, including one started with Record, unless it began more than 5 minutes before
+  the call. Separately, `[audio] silence_timeout` (5 minutes by default, Settings ▸ Storage) stops a
+  recording that has been silent that long, so a forgotten one doesn't run for hours.
 - **Closing the window** leaves Earshot running in the menu bar, so it still notices calls. (A utility
   that quits apps when their last window closes, such as Vorssaint's auto-quit, needs Earshot excluded.)
 - **Notifications** ("Zoom call ended · transcribing") only appear in a signed build: macOS refuses them

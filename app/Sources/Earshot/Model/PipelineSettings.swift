@@ -21,6 +21,8 @@ final class PipelineSettings {
     var afterProcessing = "compress"
     /// Days to keep the per-source tracks after a recording; 0 = right away, -1 = forever.
     var keepTracksDays = 7
+    /// Seconds without sound before a recording stops by itself; 0 = never.
+    var silenceTimeout = 300
     /// `[transcription] model`; nil until the first doctor report.
     var model: String?
     var modelCached = true
@@ -40,6 +42,7 @@ final class PipelineSettings {
         if writing["obsidian.enabled"] == nil, let v = report.vault?.enabled { obsidian = v }
         if writing["output.after_processing"] == nil, let v = report.afterProcessing { afterProcessing = v }
         if writing["output.keep_tracks_days"] == nil, let v = report.keepTracksDays { keepTracksDays = v }
+        if writing["audio.silence_timeout"] == nil, let v = report.silenceTimeout { silenceTimeout = v }
         if writing["transcription.model"] == nil, let v = report.whisperModel {
             model = v
             modelCached = report.whisperCached
@@ -53,6 +56,7 @@ final class PipelineSettings {
     func setObsidian(_ on: Bool) { change("obsidian.enabled", on ? "true" : "false", \.obsidian, on) }
     func setAfterProcessing(_ mode: String) { change("output.after_processing", mode, \.afterProcessing, mode) }
     func setKeepTracksDays(_ days: Int) { change("output.keep_tracks_days", String(days), \.keepTracksDays, days) }
+    func setSilenceTimeout(_ seconds: Int) { change("audio.silence_timeout", String(seconds), \.silenceTimeout, seconds) }
 
     func setModel(_ name: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)

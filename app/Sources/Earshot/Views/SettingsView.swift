@@ -237,7 +237,7 @@ struct MeetingSettings: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(watcherStatus)
-                    Text("When a call starts, Earshot asks in a small panel at the top right, unless it records automatically. A recording it started stops about 20 seconds after the call ends and is transcribed as usual. Recordings you start yourself are never stopped. Calls in a web browser aren't detected.")
+                    Text("When a call starts, Earshot asks in a small panel at the top right, unless it records automatically. A recording that's running during a call stops about 20 seconds after the call ends and is transcribed as usual, unless it was started more than 5 minutes before the call. Calls in a web browser aren't detected.")
                 }
                 .font(.footnote).foregroundStyle(.secondary)
             }
@@ -307,8 +307,23 @@ struct StorageSettings: View {
         (-1, "Keep forever"),
     ]
 
+    private static let silenceChoices: [(Int, String)] = [
+        (300, "After 5 minutes"), (600, "After 10 minutes"), (1800, "After 30 minutes"), (0, "Never"),
+    ]
+
     var body: some View {
         Form {
+            Section {
+                Picker("Stop on silence", selection: Binding(get: { settings.silenceTimeout },
+                                                             set: { settings.setSilenceTimeout($0) })) {
+                    ForEach(silenceChoices, id: \.0) { Text($0.1).tag($0.0) }
+                }
+            } header: {
+                Text("While recording")
+            } footer: {
+                Text("A recording you forget to stop ends by itself once everything has been silent this long (a warning shows 30 seconds before). `[audio] silence_timeout` in config.toml.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             Section {
                 Picker("Recording", selection: Binding(get: { settings.afterProcessing },
                                                        set: { settings.setAfterProcessing($0) })) {
@@ -330,6 +345,12 @@ struct StorageSettings: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private var silenceChoices: [(Int, String)] {
+        let seconds = settings.silenceTimeout
+        guard !Self.silenceChoices.contains(where: { $0.0 == seconds }) else { return Self.silenceChoices }
+        return Self.silenceChoices + [(seconds, "After \(seconds) seconds")]
     }
 
     /// The fixed choices, plus the current value when config.toml has another number of days.

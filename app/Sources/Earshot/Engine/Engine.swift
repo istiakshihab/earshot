@@ -16,8 +16,10 @@ final class HelperConnection {
 
     var isRunning: Bool { child?.isRunning ?? false }
 
-    func start(helper: ToolCommand, session: String, mic: MicArg, apps: [String], excludeBundle: String?) throws {
+    func start(helper: ToolCommand, session: String, mic: MicArg, apps: [String], excludeBundle: String?,
+               silenceTimeout: Int = 0) throws {
         var args = ["capture", "--session", session, "--control", "stdio", "--mic"]
+        if silenceTimeout > 0 { args += ["--silence-timeout", String(silenceTimeout)] }
         switch mic {
         case .auto: args.append("--mic-auto")
         case let .device(uid): args += ["--mic-device", uid]

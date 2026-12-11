@@ -598,6 +598,7 @@ def doctor(config: Config) -> dict[str, Any]:
         "template": config.summarization.template or "meeting",
         "after_processing": config.output.after_processing,
         "keep_tracks_days": config.output.keep_tracks_days,
+        "silence_timeout": config.audio.silence_timeout,
     }
     return {"ok": all(c["ok"] for c in checks.values()), "checks": checks}
 

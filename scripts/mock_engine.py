@@ -576,6 +576,7 @@ def _mock_config() -> dict:
         "obsidian.enabled": _vault_mode() != "off",
         "output.after_processing": "compress",
         "output.keep_tracks_days": 7,
+        "audio.silence_timeout": 300,
     }
     with contextlib.suppress(OSError, json.JSONDecodeError):
         values.update(json.loads(_mock_config_path().read_text()))
@@ -676,7 +677,8 @@ def run_doctor(_args: argparse.Namespace) -> int:
                           "choices": [{"model": m, "cached": m in MOCK_CACHED} for m in MODEL_CHOICES]},
         "pipeline": {"ok": True, "diarize": cfg["diarization.enabled"], "summarize": cfg["summarization.enabled"],
                      "template": cfg["summarization.template"], "after_processing": cfg["output.after_processing"],
-                     "keep_tracks_days": int(cfg["output.keep_tracks_days"])},
+                     "keep_tracks_days": int(cfg["output.keep_tracks_days"]),
+                     "silence_timeout": int(cfg["audio.silence_timeout"])},
         "summarizer": {"ok": True, "backend": "claude", "model": "sonnet"},
         "obsidian": {"ok": True, "enabled": bool(cfg["obsidian.enabled"]),
                      "vault_dir": str(Path(MOCK_VAULT).expanduser()),

@@ -72,6 +72,8 @@ struct DoctorReport: Sendable {
     /// What happens to the audio once a recording is transcribed (`[output] after_processing`, `keep_tracks_days`).
     var afterProcessing: String?
     var keepTracksDays: Int?
+    /// `[audio] silence_timeout`: seconds without sound before a recording stops; 0 = never.
+    var silenceTimeout: Int?
     /// `[summarization] backend` and model, e.g. ("claude", "sonnet") or ("local", "phi-4-mini").
     var summarizerBackend: String?
     var summarizerModel: String?
@@ -203,6 +205,7 @@ enum Tools {
                 report.template = p.string("template")
                 report.afterProcessing = p.string("after_processing")
                 report.keepTracksDays = p.int("keep_tracks_days")
+                report.silenceTimeout = p.int("silence_timeout")
             }
             if let v = check("obsidian") {
                 report.vault = .init(enabled: v.bool("enabled") ?? false, dir: v.string("vault_dir") ?? "",

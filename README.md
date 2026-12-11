@@ -182,8 +182,10 @@ compressing them would free.
 When a Zoom or Microsoft Teams call starts in the desktop app, a small panel appears at the top right of
 the screen and asks **Record** or **Not now**. It sits over the call without taking focus. If you
 record, the meeting app gets its own source next to the mic and system audio. About 20 seconds after the
-call ends, that recording stops and goes through processing. Recordings you start yourself are never
-stopped by detection.
+call ends, the recording stops and goes through processing. That goes for any recording running during the
+call, including one started with the Record button, unless it was started more than 5 minutes before the call.
+Separately, a recording stops by itself after 5 minutes of silence (Settings ▸ Storage, `[audio]
+silence_timeout`), so one you forget about doesn't run for hours.
 
 <p align="center">
   <img src="docs/images/earshot-call-prompt.png" width="468"
